@@ -1,0 +1,46 @@
+name: FITS package checks
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Verify the installed tarball with plain Node and TypeScript
+        run: |
+          consumer="$(mktemp -d)"
+          npm pack --pack-destination "$consumer"
+          cp test/corpus/valid_minimal.fits "$consumer/"
+          cd "$consumer"
+          echo '{"private":true,"type":"module"}' > package.json
+          npm install --offline --ignore-scripts --no-audit --no-fund ./fitsverify-wasm-*.tgz
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          import { verifyFits, fitsverifyVersion } from 'fitsverify-wasm';
+          const report = await verifyFits(readFileSync('valid_minimal.fits'));
+          assert.equal(report.ok, true);
+          assert.equal(report.numErrors, 0);
+          assert.equal(report.version, await fitsverifyVersion());
+          JS
+          cat > check.mts <<'TS'
+          import { verifyFits, type FitsReport } from 'fitsverify-wasm';
+          const report: Promise<FitsReport> = verifyFits(new Uint8Array(0));
+          TS
+          "$GITHUB_WORKSPACE/node_modules/.bin/tsc" --strict --noEmit --target ES2022 --module NodeNext check.mts

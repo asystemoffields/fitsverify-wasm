@@ -74,6 +74,17 @@ The corpus and golden values were locked in by differential testing against the
 native library; the committed test then guards the WASM build, the C shim, and
 the TypeScript wrapper against regression.
 
+## Building the npm package
+
+Run `npm ci` and `npm pack` from the repository root. The prepack step compiles the
+TypeScript wrapper to `dist/index.js` and `dist/index.d.ts`. The package exports
+JavaScript to Node and bundlers, along with types for TypeScript. The prebuilt
+WASM binary and its loader stay in `dist/`.
+
+If you disable npm lifecycle scripts, run `npm run build` before packing.
+The package check installs the tarball into a fresh directory and verifies a
+sample FITS file with plain Node.
+
 ## Building the WASM module
 
 `dist/fitsverify.{mjs,wasm}` are committed so the package and demo work without a
